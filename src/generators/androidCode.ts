@@ -132,7 +132,7 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Install Android SDK Platform 34
-        run: yes | sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
 
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
