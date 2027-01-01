@@ -104,18 +104,19 @@ captures/
 Thumbs.db
 `;
 
-  const githubWorkflowYml = `name: Build Android APK
+  const githubWorkflowYml = `name: Build & Release Android Auto APK
 
 on:
   push:
     branches: [ "main", "master" ]
-  pull_request:
-    branches: [ "main", "master" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  build:
-    name: Build Debug APK
+  build-and-release:
+    name: Build & Publish APK
     runs-on: ubuntu-latest
 
     steps:
@@ -131,7 +132,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK Platform 34
+      - name: Install Android SDK Platform 34 & Build Tools
         run: sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
 
       - name: Set up Gradle 8.7
@@ -139,15 +140,35 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build Debug APK (auto-versioned)
+        run: |
+          gradle assembleDebug --no-daemon \\
+            -PappVersionCode=\${{ github.run_number }} \\
+            -PappVersionName=1.0.\${{ github.run_number }}
 
-      - name: Upload APK artifact
+      - name: Rename APK with version number
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk \\
+            app/build/outputs/apk/debug/${projectSlug}-v1.0.\${{ github.run_number }}.apk
+
+      - name: Upload APK as Workflow Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${projectSlug}-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: ${projectSlug}-v1.0.\${{ github.run_number }}
+          path: app/build/outputs/apk/debug/${projectSlug}-v1.0.\${{ github.run_number }}.apk
           if-no-files-found: error
+
+      - name: Create GitHub Release with new APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.\${{ github.run_number }}
+          name: ${appName} v1.0.\${{ github.run_number }}
+          body: |
+            Automated Android Auto APK build from commit \`\${{ github.sha }}\`.
+            Download and install \`${projectSlug}-v1.0.\${{ github.run_number }}.apk\` on your Android phone.
+          files: app/build/outputs/apk/debug/${projectSlug}-v1.0.\${{ github.run_number }}.apk
+          draft: false
+          prerelease: false
 `;
 
   const appBuildGradleKts = `plugins {
@@ -163,8 +184,8 @@ android {
         applicationId = "${pkg}"
         minSdk = 23
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull() ?: 1
+        versionName = (project.findProperty("appVersionName") as? String) ?: "1.0.0"
     }
 
     buildTypes {
