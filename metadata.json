@@ -1,0 +1,6 @@
+{
+  "name": "AutoCounter Studio",
+  "description": "Interactive two-tab Android Auto TabTemplate simulator (Counter and Website) with live-parameterized Kotlin, Manifest, and Gradle code export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
